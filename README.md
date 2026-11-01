@@ -26,6 +26,7 @@ A browser bookmarklet to save AI chat conversations as Markdown files.
 - **Z.ai** (chat.z.ai, GLM models)
 - **Qwen** (qwencloud.com)
 - **Slack Threads** (app.slack.com) -- thread panel extraction with code blocks and attachments
+- **YouTube** (www.youtube.com/watch) -- the video transcript, words only (no timestamps); the video needs a "Show transcript" button
 - **WhatsApp Web** (web.whatsapp.com)
   - ⚠️ **Scroll to top manually first**, then scroll down/up to verify
   - Captures all messages as it scrolls back down
