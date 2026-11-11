@@ -1,9 +1,9 @@
 // Bookmarklet to export AI chat conversations to Markdown
 // Supports: ChatGPT, Perplexity, DeepSeek, OpenRouter, Claude, Gemini, Google AI Studio, X.com, Grok, Microsoft Copilot, M365 Copilot, WhatsApp, Z.ai, Qwen, Teams, Slack Threads, YouTube Transcripts
-// Version: 3.10.0
+// Version: 3.11.0
 
 (() => {
-  const VERSION = "3.10.0";
+  const VERSION = "3.11.0";
   console.log(`[Bookmarklet v${VERSION}] Starting extraction...`);
   
   const hostname = window.location.hostname;
@@ -1599,16 +1599,39 @@
     // Clicking the button makes YouTube's own code perform the authenticated request; we then read the DOM.
     //
     // Facts that were checked and are easy to get wrong:
-    //   - Once opened, the page holds TWO copies of every transcript line (the EXPANDED panel and a HIDDEN
+    //   - YouTube shows the transcript in more than one layout, and which one a page gets is YouTube's decision
+    //     (session experiment flags such as web_video_companion_modern_transcript, and the video itself), so
+    //     every layout seen must keep working.  Checked 11 Nov 2026 on 13 videos with a transcript button that
+    //     this bookmarklet then exported word for word (one browser session):
+    //       * LEGACY layout: panel target-id "engagement-panel-searchable-transcript"; lines are
+    //         ytd-transcript-segment-renderer (words in .segment-text, time in .segment-timestamp).  This is all
+    //         that v3.9.0 - v3.10.0 could read.  None of the 13 videos used it that day (so the legacy path could
+    //         not be re-checked live), and v3.10.0 alerted "No transcript lines appeared" on all 9 videos it was run against.
+    //       * MODERN layout: lines are transcript-segment-view-model.  The words are in span[role="text"]; the
+    //         sibling divs .ytwTranscriptSegmentViewModelTimestamp ("0:20") and
+    //         .ytwTranscriptSegmentViewModelTimestampA11yLabel ("20 seconds") must NOT be read.  9 of the 13 videos
+    //         opened a consolidated "timeline view" panel that has NO target-id attribute at all and also holds
+    //         chapter headers (timeline-chapter-view-model: not spoken words, so skipped); the other 4 opened a panel
+    //         with target-id "PAmodern_transcript_view".  Where the page's chapters panel was recorded (10 videos), all
+    //         6 with chapters got the consolidated panel and all 4 without got PAmodern: a correlation only, and one
+    //         session can switch shape between two videos (seen after a single in-page navigation).
+    //     So the panel is recognised by what it CONTAINS (an EXPANDED engagement panel holding transcript lines of
+    //     a known layout) and never by its target-id; see youtube_known_transcript_line_layouts below.
+    //   - Once opened, the legacy page held TWO copies of every transcript line (the EXPANDED panel and a HIDDEN
     //     twin with the same target-id), so reading every ytd-transcript-segment-renderer in the document
-    //     would double every sentence.  Only the EXPANDED panel is read.
+    //     would double every sentence.  Only the EXPANDED panel is read.  (The modern layout showed no twin: the
+    //     whole-document line count equalled the panel's on all 10 videos surveyed.)
     //   - The "Show transcript" button exists in the DOM even while the description is collapsed, and
     //     clicking it while it is CSS-hidden works, so the description is not expanded first.
-    //   - After in-page (SPA) navigation to another video YouTube empties the transcript panel, so lines
-    //     that appear after our click always belong to the video in the address bar.
-    //   - A hidden panel with target-id "PAmodern_transcript_view" (transcript-segment-view-model lines)
-    //     also exists but is empty today.  If YouTube starts opening that panel instead, the wait below
-    //     times out and the user is alerted (no silent wrong output).
+    //   - After in-page (SPA) navigation to another video the address bar changes FIRST.  For a few seconds
+    //     (about 3 s measured in a background tab) ytd-watch-flexy[video-id] and the still-open MODERN panel
+    //     keep showing the PREVIOUS video, stale lines included.  The panel is emptied at the same moment
+    //     ytd-watch-flexy[video-id] changes to the new video (both layouts), so the code below first waits until
+    //     that attribute equals the video in the address bar; lines that appear after our click then always
+    //     belong to the video in the address bar.
+    //   - If YouTube starts using a layout that is not in the list below, the wait below times out, the console
+    //     gets a line naming the expanded panels and every element whose tag name contains "transcript", and the
+    //     user is alerted (no silent wrong output).
     const youtube_video_id_from_address_bar = new URLSearchParams(window.location.search).get("v") || "";
     if (!youtube_video_id_from_address_bar) {
       alert(`No YouTube video found to export\n\nBookmarklet v${VERSION}\nSite: YouTube\nOpen a video page (youtube.com/watch?v=...) and run the bookmarklet again.`);
@@ -1617,11 +1640,49 @@
     (async () => {
       try {
         const youtube_sleep_for_given_number_of_milliseconds = (youtube_milliseconds_to_sleep) => new Promise((resolve) => { setTimeout(resolve, youtube_milliseconds_to_sleep); });
-        const youtube_expanded_transcript_panel_css_selector = 'ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-searchable-transcript"][visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]';
+
+        // Wait until the page has caught up with the address bar (see the SPA navigation fact above).  Only enforced
+        // while ytd-watch-flexy carries a video-id attribute: if YouTube ever removes or renames it, the wait is
+        // skipped (the v3.10.0 behaviour) instead of blocking every export.
+        const youtube_page_has_switched_to_the_video_in_the_address_bar = () => {
+          const youtube_watch_page_element_or_null = document.querySelector("ytd-watch-flexy");
+          return !youtube_watch_page_element_or_null || !youtube_watch_page_element_or_null.hasAttribute("video-id")
+            || youtube_watch_page_element_or_null.getAttribute("video-id") === youtube_video_id_from_address_bar;
+        };
+        const youtube_page_switch_wait_deadline_epoch_milliseconds = Date.now() + 15000;
+        while (!youtube_page_has_switched_to_the_video_in_the_address_bar() && Date.now() < youtube_page_switch_wait_deadline_epoch_milliseconds) {
+          await youtube_sleep_for_given_number_of_milliseconds(150);
+        }
+        if (!youtube_page_has_switched_to_the_video_in_the_address_bar()) {
+          alert(`YouTube is still loading this video\n\nBookmarklet v${VERSION}\nSite: YouTube\nThe page still shows the previous video. Wait a few seconds and run the bookmarklet again.`);
+          return;
+        }
+
+        // Every transcript line layout seen so far (facts above); to support a new layout, add an entry here.
+        // line_css_selector picks one transcript line; words_css_selector picks, inside a line, only the spoken words.
+        const youtube_known_transcript_line_layouts = [
+          { layout_name: "legacy transcript panel", line_css_selector: "ytd-transcript-segment-renderer", words_css_selector: ".segment-text" },
+          { layout_name: "modern transcript view", line_css_selector: "transcript-segment-view-model", words_css_selector: 'span[role="text"]' }
+        ];
+        const youtube_expanded_engagement_panel_css_selector = 'ytd-engagement-panel-section-list-renderer[visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]';
+        // Only used to avoid clicking "Show transcript" again while the legacy panel is already open but still loading.
+        const youtube_legacy_expanded_transcript_panel_css_selector = 'ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-searchable-transcript"][visibility="ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"]';
+        // The first EXPANDED engagement panel that holds at least one transcript line of a known layout, or null.
+        const youtube_find_expanded_panel_holding_transcript_lines_or_null = () => {
+          for (const youtube_expanded_panel_element of document.querySelectorAll(youtube_expanded_engagement_panel_css_selector)) {
+            for (const youtube_transcript_line_layout of youtube_known_transcript_line_layouts) {
+              const youtube_transcript_line_count_in_this_panel = youtube_expanded_panel_element.querySelectorAll(youtube_transcript_line_layout.line_css_selector).length;
+              if (youtube_transcript_line_count_in_this_panel > 0) {
+                return { panel_element: youtube_expanded_panel_element, line_layout: youtube_transcript_line_layout, line_count: youtube_transcript_line_count_in_this_panel };
+              }
+            }
+          }
+          return null;
+        };
 
         // TRUE when the transcript panel was closed before we ran, so we opened it and must close it again.
         let youtube_this_bookmarklet_opened_the_transcript_panel_and_must_close_it_again = false;
-        if (!document.querySelector(youtube_expanded_transcript_panel_css_selector)) {
+        if (!youtube_find_expanded_panel_holding_transcript_lines_or_null() && !document.querySelector(youtube_legacy_expanded_transcript_panel_css_selector)) {
           const youtube_show_transcript_button_element_or_null = document.querySelector("ytd-video-description-transcript-section-renderer button");
           if (!youtube_show_transcript_button_element_or_null) {
             alert(`No transcript available\n\nBookmarklet v${VERSION}\nSite: YouTube\nThis video has no "Show transcript" button in its description.`);
@@ -1634,14 +1695,14 @@
         // Poll (at most 15 s) until transcript lines appear in the EXPANDED panel and their count has
         // stopped changing for 0.8 s (YouTube renders the lines in one go, this just guards against a partial render).
         const youtube_transcript_wait_deadline_epoch_milliseconds = Date.now() + 15000;
-        let youtube_expanded_transcript_panel_element_or_null = null;
+        let youtube_expanded_transcript_panel_and_line_layout_or_null = null;
         let youtube_transcript_line_count_seen_at_previous_poll = -1;
         let youtube_epoch_milliseconds_when_transcript_line_count_last_changed = Date.now();
         while (Date.now() < youtube_transcript_wait_deadline_epoch_milliseconds) {
           await youtube_sleep_for_given_number_of_milliseconds(150);
-          youtube_expanded_transcript_panel_element_or_null = document.querySelector(youtube_expanded_transcript_panel_css_selector);
-          const youtube_transcript_line_count_seen_at_this_poll = youtube_expanded_transcript_panel_element_or_null
-            ? youtube_expanded_transcript_panel_element_or_null.querySelectorAll("ytd-transcript-segment-renderer").length
+          youtube_expanded_transcript_panel_and_line_layout_or_null = youtube_find_expanded_panel_holding_transcript_lines_or_null();
+          const youtube_transcript_line_count_seen_at_this_poll = youtube_expanded_transcript_panel_and_line_layout_or_null
+            ? youtube_expanded_transcript_panel_and_line_layout_or_null.line_count
             : 0;
           if (youtube_transcript_line_count_seen_at_this_poll !== youtube_transcript_line_count_seen_at_previous_poll) {
             youtube_transcript_line_count_seen_at_previous_poll = youtube_transcript_line_count_seen_at_this_poll;
@@ -1649,23 +1710,41 @@
           }
           if (youtube_transcript_line_count_seen_at_this_poll > 0 && Date.now() - youtube_epoch_milliseconds_when_transcript_line_count_last_changed > 800) { break; }
         }
-        if (!youtube_expanded_transcript_panel_element_or_null || youtube_transcript_line_count_seen_at_previous_poll < 1) {
-          console.log(`[Bookmarklet v${VERSION}] YouTube: transcript panel found=${!!youtube_expanded_transcript_panel_element_or_null}, lines=${youtube_transcript_line_count_seen_at_previous_poll}`);
+        if (!youtube_expanded_transcript_panel_and_line_layout_or_null || youtube_transcript_line_count_seen_at_previous_poll < 1) {
+          console.log(`[Bookmarklet v${VERSION}] YouTube: transcript panel found=${!!youtube_expanded_transcript_panel_and_line_layout_or_null}, lines=${youtube_transcript_line_count_seen_at_previous_poll}`);
+          // Evidence for the next layout change: which engagement panels are expanded, and which elements with
+          // "transcript" in their tag name exist at all.  Failure path only.
+          const youtube_expanded_engagement_panel_summaries = Array.from(document.querySelectorAll(youtube_expanded_engagement_panel_css_selector)).map((youtube_expanded_panel_element) => {
+            const youtube_line_counts_per_known_layout = youtube_known_transcript_line_layouts.map((youtube_transcript_line_layout) => `${youtube_transcript_line_layout.line_css_selector}=${youtube_expanded_panel_element.querySelectorAll(youtube_transcript_line_layout.line_css_selector).length}`);
+            return `target-id=${youtube_expanded_panel_element.getAttribute("target-id")} [${youtube_line_counts_per_known_layout.join(", ")}]`;
+          });
+          const youtube_element_counts_by_tag_name_containing_transcript = {};
+          for (const youtube_page_element of document.querySelectorAll("*")) {
+            const youtube_lowercase_tag_name_of_page_element = youtube_page_element.tagName.toLowerCase();
+            if (youtube_lowercase_tag_name_of_page_element.includes("transcript")) {
+              youtube_element_counts_by_tag_name_containing_transcript[youtube_lowercase_tag_name_of_page_element] = (youtube_element_counts_by_tag_name_containing_transcript[youtube_lowercase_tag_name_of_page_element] || 0) + 1;
+            }
+          }
+          console.log(`[Bookmarklet v${VERSION}] YouTube: expanded engagement panels: ${JSON.stringify(youtube_expanded_engagement_panel_summaries)}; elements whose tag name contains "transcript": ${JSON.stringify(youtube_element_counts_by_tag_name_containing_transcript)}`);
           alert(`No transcript lines appeared\n\nBookmarklet v${VERSION}\nSite: YouTube\nThe transcript panel showed no lines within 15 seconds.\nCheck browser console for details.`);
           return;
         }
 
-        // .segment-text holds only the words; the timestamp lives in the sibling .segment-timestamp (not read).
+        // Only the words element of each line is read.  The timestamp (and, in the modern layout, the spoken timestamp
+        // label such as "20 seconds") lives in sibling elements that are deliberately not read.
         // Square-bracket tags such as [Music] or [applause] are sounds, not words, so they are dropped.
+        const youtube_expanded_transcript_panel_element = youtube_expanded_transcript_panel_and_line_layout_or_null.panel_element;
+        const youtube_transcript_line_layout_that_was_read = youtube_expanded_transcript_panel_and_line_layout_or_null.line_layout;
         const youtube_spoken_line_texts_without_timestamps_or_sound_tags = Array.from(
-          youtube_expanded_transcript_panel_element_or_null.querySelectorAll("ytd-transcript-segment-renderer .segment-text")
+          youtube_expanded_transcript_panel_element.querySelectorAll(`${youtube_transcript_line_layout_that_was_read.line_css_selector} ${youtube_transcript_line_layout_that_was_read.words_css_selector}`)
         ).map((youtube_segment_text_element) => (youtube_segment_text_element.textContent || "").replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim())
           .filter((youtube_line_text) => youtube_line_text.length > 0);
 
         if (youtube_this_bookmarklet_opened_the_transcript_panel_and_must_close_it_again) {
           // Leave the page as we found it: press the panel's own close (X) button.  Found by element id,
           // not by its English aria-label, so it also works when YouTube is shown in another language.
-          const youtube_transcript_panel_close_button_element_or_null = youtube_expanded_transcript_panel_element_or_null.querySelector("#visibility-button button");
+          // (Checked 11 Nov 2026: #visibility-button button is also the close button of both modern panels.)
+          const youtube_transcript_panel_close_button_element_or_null = youtube_expanded_transcript_panel_element.querySelector("#visibility-button button");
           if (youtube_transcript_panel_close_button_element_or_null) { youtube_transcript_panel_close_button_element_or_null.click(); }
         }
 
@@ -1698,7 +1777,7 @@
         downloadLink.href = URL.createObjectURL(blob);
         downloadLink.download = `${filename}.md`;
         downloadLink.click();
-        console.log(`[Bookmarklet v${VERSION}] YouTube: downloaded ${youtube_spoken_line_texts_without_timestamps_or_sound_tags.length} transcript lines (${fullMarkdown.length} characters) of video ${youtube_video_id_from_address_bar} as ${filename}.md`);
+        console.log(`[Bookmarklet v${VERSION}] YouTube: downloaded ${youtube_spoken_line_texts_without_timestamps_or_sound_tags.length} transcript lines (${fullMarkdown.length} characters) of video ${youtube_video_id_from_address_bar} as ${filename}.md, read from the ${youtube_transcript_line_layout_that_was_read.layout_name}`);
       } catch (youtube_transcript_extraction_error) {
         console.error(`[Bookmarklet v${VERSION}] YouTube extraction failed:`, youtube_transcript_extraction_error);
         alert("Failed to extract YouTube transcript:\n" + youtube_transcript_extraction_error.message + "\n\nCheck browser console for details.");

@@ -4,6 +4,7 @@
 //   - transparent full-screen "click catcher" layers
 //   - scroll locking (overflow:hidden or position:fixed tricks on html/body)
 //   - content blurring, text-selection blocking, and "inert" interaction traps
+//   - nytimes.com only: the paywall's fixed page-clipping box and its gradient dimmer
 //
 // Design rules (see NAG_NEUTRALIZER_README.md for the full story):
 //   1. DEACTIVATE, never remove: pages watch for their nag nodes disappearing and
@@ -21,10 +22,10 @@
 //   3. MULTIFUNCTION: like the chat-export bookmarklet in this folder, a hostname
 //      dispatch table allows site-specific extra actions when the generic engine is
 //      not enough for a particular site.
-// Version: 1.0.0
+// Version: 1.1.0
 
 (() => {
-  const NAG_NEUTRALIZER_VERSION = "1.0.0";
+  const NAG_NEUTRALIZER_VERSION = "1.1.0";
   const current_page_hostname = window.location.hostname;
   if (!document.body) { return; }
   console.log("[NagNeutralizer v" + NAG_NEUTRALIZER_VERSION + "] activated on " + current_page_hostname);
@@ -194,7 +195,12 @@
   };
 
   const run_full_neutralization_pass = () => {
-    const newly_neutralized_count = scan_document_and_neutralize_blocking_overlays();
+    // Site-specific actions run first, on EVERY pass (the click and each 1-second rescan), so a site that
+    // rebuilds its lock after our click is caught again. They must precede the generic scan: it only hides
+    // position:fixed / position:absolute layers, so a wrapper they have already un-fixed can never be mistaken
+    // for an overlay and hidden together with the page content it holds.
+    const newly_neutralized_by_site_specific_actions_count = run_site_specific_nag_removal_actions_for_this_hostname_and_count_newly_neutralized();
+    const newly_neutralized_count = scan_document_and_neutralize_blocking_overlays() + newly_neutralized_by_site_specific_actions_count;
     unlock_scrolling_and_interaction_on_root_element(document.documentElement);
     unlock_scrolling_and_interaction_on_root_element(document.body);
     install_root_element_scroll_watchdog_once(document.documentElement);
@@ -241,18 +247,120 @@
     setTimeout(() => { toast_element.remove(); }, 3000);
   };
 
-  // Multifunction dispatch: extra site-specific actions run before the generic engine.
+  // ---- nytimes.com (live-verified 2026-11-11 on an article behind the paywall "gateway") ----
+  // The generic engine already hides the subscription panel itself (#gateway-content is a
+  // role=dialog) and removes the inert traps, yet the page stayed dimmed and unscrollable
+  // because of two things it cannot see:
+  //   1. The paywall moves the WHOLE article (main#site-content) inside
+  //      div[data-testid=vi-gateway-container], a position:fixed; inset:0; overflow:hidden box.
+  //      Fixed boxes add nothing to the document height, so html and body are exactly one
+  //      viewport tall (nothing to scroll) while the real page sits clipped inside the box. The
+  //      box has z-index:auto (below the generic z-index gate) and it CONTAINS the article, so
+  //      hiding it would hide the page itself: it is UN-FIXED instead (position:static plus
+  //      overflow:visible; visible rather than auto keeps position:sticky headers working).
+  //   2. A text-free layer inside that box dims the page with a background-image gradient
+  //      (up to rgba(18,18,18,0.65)). The generic detector reads only backgroundColor, and the
+  //      layer has pointer-events:none and z-index:auto, so it never qualifies.
+  // Unlocking scroll cannot add article text that the server never sent: only what is in the
+  // page becomes readable (see NAG_NEUTRALIZER_README.md, Limitations).
+  const NYTIMES_GATEWAY_CONTAINER_CSS_SELECTOR = "[data-testid=vi-gateway-container]";
+  const MAXIMUM_VISIBLE_TEXT_LENGTH_OF_A_TEXT_FREE_DIMMER_LAYER = 50;
+
+  const apply_inline_unfix_styles_with_important_priority = (fixed_page_wrapper_element) => {
+    fixed_page_wrapper_element.style.setProperty("position", "static", "important");
+    fixed_page_wrapper_element.style.setProperty("overflow", "visible", "important");
+  };
+
+  const wrapper_still_pins_its_content_to_the_viewport_or_clips_it = (wrapper_computed_style) => {
+    return wrapper_computed_style.position === "fixed" || wrapper_computed_style.overflowY === "hidden" || wrapper_computed_style.overflowY === "clip";
+  };
+
+  // Un-fixes (never hides) a wrapper that holds the page content in a viewport-sized fixed
+  // box, and keeps a MutationObserver armed to un-fix it again if the page re-applies the
+  // lock. Idempotent: returns 0 at once when the wrapper is not locked; otherwise un-fixes it
+  // and returns 1 (so a re-click that finds the page re-locked is counted like the first
+  // un-fix). Its record joins neutralized_element_records (one record per distinct element),
+  // so the quiet-window stand-down treats it exactly like a hidden overlay.
+  const unfix_fixed_wrapper_holding_the_page_content_and_watch_for_relock = (fixed_page_wrapper_element, reason_label) => {
+    if (!wrapper_still_pins_its_content_to_the_viewport_or_clips_it(getComputedStyle(fixed_page_wrapper_element))) { return 0; }
+    apply_inline_unfix_styles_with_important_priority(fixed_page_wrapper_element);
+    fixed_page_wrapper_element.setAttribute("data-nag-neutralizer", reason_label);
+    console.log("[NagNeutralizer] un-fixed the box holding the page (" + reason_label + ")", fixed_page_wrapper_element);
+    let wrapper_relock_watch_record = nag_neutralizer_page_state.neutralized_element_records.find((existing_record) => { return existing_record.element === fixed_page_wrapper_element; });
+    if (wrapper_relock_watch_record === undefined) {
+      wrapper_relock_watch_record = { element: fixed_page_wrapper_element, page_fought_back_count: 0, mutation_observer: null };
+      nag_neutralizer_page_state.neutralized_element_records.push(wrapper_relock_watch_record);
+      nag_neutralizer_page_state.total_neutralized_count = nag_neutralizer_page_state.total_neutralized_count + 1;
+    }
+    // A record whose observer was disconnected at stand-down gets a fresh one on a later re-click.
+    if (wrapper_relock_watch_record.mutation_observer === null) {
+      const wrapper_relock_watcher = new MutationObserver(() => {
+        if (!wrapper_still_pins_its_content_to_the_viewport_or_clips_it(getComputedStyle(fixed_page_wrapper_element))) { return; }
+        wrapper_relock_watch_record.page_fought_back_count = wrapper_relock_watch_record.page_fought_back_count + 1;
+        apply_inline_unfix_styles_with_important_priority(fixed_page_wrapper_element);
+        begin_or_extend_rescan_window();
+        console.log("[NagNeutralizer] page tried to re-lock its content in a fixed box; un-fixed it again", fixed_page_wrapper_element);
+      });
+      wrapper_relock_watcher.observe(fixed_page_wrapper_element, { attributes: true, attributeFilter: ["style", "class"] });
+      wrapper_relock_watch_record.mutation_observer = wrapper_relock_watcher;
+    }
+    return 1;
+  };
+
+  // Hides (via the generic hide-and-watch routine) every direct child of the wrapper that is a
+  // large text-free positioned layer painting a gradient: the paywall's page dimmer.
+  const hide_text_free_gradient_dimmer_layers_directly_inside_wrapper = (wrapper_element_holding_the_dimmer_layers) => {
+    let newly_hidden_dimmer_layer_count = 0;
+    for (const candidate_child_element of wrapper_element_holding_the_dimmer_layers.children) {
+      if (candidate_child_element.getAttribute("data-nag-neutralizer") !== null) { continue; }
+      const candidate_child_computed_style = getComputedStyle(candidate_child_element);
+      if (candidate_child_computed_style.display === "none" || candidate_child_computed_style.visibility === "hidden") { continue; }
+      if (candidate_child_computed_style.position !== "fixed" && candidate_child_computed_style.position !== "absolute") { continue; }
+      if (candidate_child_computed_style.backgroundImage.indexOf("gradient(") === -1) { continue; }
+      if (fraction_of_viewport_covered_by_element(candidate_child_element) < FULLSCREEN_VIEWPORT_COVERAGE_THRESHOLD) { continue; }
+      if ((candidate_child_element.innerText || "").length > MAXIMUM_VISIBLE_TEXT_LENGTH_OF_A_TEXT_FREE_DIMMER_LAYER) { continue; }
+      neutralize_one_overlay_element_and_watch_for_reactivation(candidate_child_element, "gateway-gradient-dimmer");
+      newly_hidden_dimmer_layer_count = newly_hidden_dimmer_layer_count + 1;
+    }
+    return newly_hidden_dimmer_layer_count;
+  };
+
+  const release_nytimes_gateway_container_page_clip_and_hide_its_gradient_dimmer = () => {
+    const nytimes_gateway_container_element = document.querySelector(NYTIMES_GATEWAY_CONTAINER_CSS_SELECTOR);
+    if (nytimes_gateway_container_element === null) { return 0; }
+    const unfixed_wrapper_count = unfix_fixed_wrapper_holding_the_page_content_and_watch_for_relock(nytimes_gateway_container_element, "gateway-fixed-page-wrapper");
+    const hidden_dimmer_layer_count = hide_text_free_gradient_dimmer_layers_directly_inside_wrapper(nytimes_gateway_container_element);
+    return unfixed_wrapper_count + hidden_dimmer_layer_count;
+  };
+
+  // Multifunction dispatch: extra site-specific actions run before the generic engine, on every
+  // pass (see run_full_neutralization_pass). An action may return how many things it newly
+  // neutralized (the toast counts them); returning nothing counts as 0.
   // techcrunch.com: the generic engine fully handles its Admiral adblock-wall (two
   // stacked max-z-index overlay layers plus a transparent click catcher) and the
   // inline overflow:hidden scroll lock on html+body (verified live 2026-07-14), so
   // its entry is a documented no-op establishing the pattern for future sites.
+  // nytimes.com: see the helper block above.
   const site_specific_nag_removal_actions_by_hostname_fragment = {
-    "techcrunch.com": () => {}
+    "techcrunch.com": () => {},
+    "nytimes.com": release_nytimes_gateway_container_page_clip_and_hide_its_gradient_dimmer
   };
+  const run_site_specific_nag_removal_actions_for_this_hostname_and_count_newly_neutralized = () => {
+    let newly_neutralized_by_site_specific_actions_count = 0;
+    for (const hostname_fragment of Object.keys(site_specific_nag_removal_actions_by_hostname_fragment)) {
+      if (current_page_hostname.indexOf(hostname_fragment) !== -1) {
+        const count_returned_by_site_specific_action = site_specific_nag_removal_actions_by_hostname_fragment[hostname_fragment]();
+        if (typeof count_returned_by_site_specific_action === "number") {
+          newly_neutralized_by_site_specific_actions_count = newly_neutralized_by_site_specific_actions_count + count_returned_by_site_specific_action;
+        }
+      }
+    }
+    return newly_neutralized_by_site_specific_actions_count;
+  };
+  // Logged once per click: the matching actions themselves run inside every pass.
   for (const hostname_fragment of Object.keys(site_specific_nag_removal_actions_by_hostname_fragment)) {
     if (current_page_hostname.indexOf(hostname_fragment) !== -1) {
       console.log("[NagNeutralizer] running site-specific actions for " + hostname_fragment);
-      site_specific_nag_removal_actions_by_hostname_fragment[hostname_fragment]();
     }
   }
 

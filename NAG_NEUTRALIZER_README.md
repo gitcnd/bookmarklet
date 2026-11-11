@@ -9,6 +9,8 @@ deactivates the junk a site puts between you and its content:
 - scroll locking (`overflow:hidden` or `position:fixed` tricks on html/body)
 - paywall-style blur on article text
 - text-selection blocking and `inert` interaction traps
+- nytimes.com only: the paywall's fixed page-clipping box and its grey gradient
+  dimmer (a site-specific entry; see "nytimes.com: the paywall gateway" below)
 
 ## Installation
 
@@ -84,7 +86,12 @@ and the reading position restored from the negative top offset), plus
 The chat exporter branches per-site on `hostname` to pick an extraction
 strategy. This bookmarklet is the inverse shape: a generic engine that handles
 most sites, plus a `site_specific_nag_removal_actions_by_hostname_fragment`
-dispatch table for sites needing bespoke extra steps before the generic pass.
+dispatch table for sites needing bespoke extra steps. The matching actions run
+at the start of EVERY pass (the click itself and each 1-second rescan), ahead of
+the generic scan, so a site that rebuilds its lock after your click is caught
+again, and a wrapper the action has un-fixed can never be hidden by the generic
+scan together with the page it holds. An action may return a number (how many
+blockers it newly neutralized); that number is added to the count in the toast.
 Add an entry like:
 
 ```js
@@ -97,6 +104,50 @@ z=2147483645 and a transparent flex click-catcher at z=2147483646, with a third
 `rgba(0,0,0,0.4)` backdrop at z=2147483647) and its inline `overflow:hidden`
 scroll lock on BOTH html and body are all caught by the generic engine
 (verified live 2026-07-14; survived a 30s watch window with no retaliation).
+
+## nytimes.com: the paywall gateway (added in v1.1.0)
+
+The `nytimes.com` entry is the first dispatch entry that does real work.
+
+On an article behind the metered paywall the subscription panel is only part of
+the lock. Checked live on 2026-11-11, the generic engine hid the panel
+(`#gateway-content`, a `role=dialog`) and removed the `inert` attributes, yet the
+page stayed grey and would not scroll, because of two things the generic
+detector cannot see. The entry handles both:
+
+- **A fixed box holding the whole article.** The paywall moves the article
+  (`main#site-content`) inside `div[data-testid=vi-gateway-container]`, a
+  `position:fixed; inset:0; overflow:hidden` box. A fixed box adds nothing to
+  the document height, so html and body are exactly one viewport tall (nothing
+  to scroll) while the real page sits clipped inside the box (measured: the
+  box's own scrollHeight was 3356 against a clientHeight of 1302). The box has
+  `z-index:auto` (below the generic z-index gate) and it CONTAINS the article,
+  so hiding it would hide the page itself. It is UN-FIXED instead:
+  `position:static` and `overflow:visible`, both `!important` (`visible`, not
+  `auto`, so that `position:sticky` headers keep working). A MutationObserver
+  re-applies this if the page re-locks the box, and the same 30s window and
+  stand-down rules as every other neutralized element apply.
+- **A grey gradient layer.** A text-free `div` inside that box (absolute,
+  `pointer-events:none`, `z-index:auto`) paints
+  `background-image: linear-gradient(rgba(18, 18, 18, 0), rgba(18, 18, 18, 0.65) 538px)`
+  over the page. The generic detector needs z-index >= 100 and measures
+  dimming from `background-color` alone, never from `background-image`, so it
+  never qualifies. The entry hides it (like any other overlay) when it is a
+  direct child of the box, `fixed` or `absolute`, paints a gradient, covers
+  >= 60% of the viewport and holds at most 50 characters of text.
+
+A click on such a page reports 3 blockers: the box, the gradient layer and the
+panel (the generic engine still handles the panel and the `inert` traps).
+
+Why a site entry instead of widening the generic detector: "a fixed
+full-viewport box that holds the page" and "a gradient-only layer" are shapes
+that legitimate pages can also use (smooth-scroll wrappers, decorative
+gradients), so detecting them on every site risks breaking pages that are fine.
+If you need the same fix on another site, add an entry keyed on that site's own
+selector.
+
+Unlocking scroll only reveals text the page already holds; if the server sent
+just a preview of an article, the rest cannot be shown (see Limitations).
 
 ## Files
 
@@ -121,3 +172,8 @@ node create_nag_neutralizer_bookmarklet.js
 - Sites that gate CONTENT server-side (only send you the article after payment)
   cannot be fixed client-side; this tool only defeats client-side nagging.
 - If a site inserts nags later than 30s after your click, click again.
+- The nytimes.com entry is keyed on NYT's own markup: the box is found by
+  `data-testid=vi-gateway-container`, and the gradient layer only inside it. If
+  NYT renames that test id the entry silently does nothing and the old symptom
+  (grey page that will not scroll) returns until the selector is updated; the
+  generic engine alone cannot fix it.
