@@ -12,6 +12,7 @@ A browser bookmarklet to save AI chat conversations as Markdown files.
 ## Supported Platforms
 
 - **ChatGPT** (chatgpt.com)
+- **ChatGPT Dots** (chatgpt.com/dots) -- persistent DM threads with named AI agents
 - **Perplexity** (perplexity.ai)
 - **DeepSeek** (deepseek.com)
 - **OpenRouter** (openrouter.ai)
@@ -26,6 +27,8 @@ A browser bookmarklet to save AI chat conversations as Markdown files.
 - **Z.ai** (chat.z.ai, GLM models)
 - **Qwen** (qwencloud.com)
 - **Slack Threads** (app.slack.com) -- thread panel extraction with code blocks and attachments
+- **Discord** (discord.com/channels) -- auto-scrolls to capture full channel history with replies and embeds
+- **YouTube** (www.youtube.com/watch) -- the video transcript, words only (no timestamps); the video needs a "Show transcript" button
 - **WhatsApp Web** (web.whatsapp.com)
   - ⚠️ **Scroll to top manually first**, then scroll down/up to verify
   - Captures all messages as it scrolls back down

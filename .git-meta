@@ -1,27 +1,26 @@
 # octal file mode, owner, group, mtime, atime, spare1, spare2, filename	# https://github.com/gitcnd/git-meta.git v0.20250918
 # last:(1000:cnd,1000:cnd) Chris <cryptophoto@gmail.com> at 2025-12-12 11:35:13 +1000
-0777,cnd,cnd,2026-09-18 13:38:09.22051 +1000,2026-09-18 13:38:09.22051 +1000,,,01_readme.md
+0777,cnd,cnd,2026-12-08 12:01:52.51172 +1000,2026-12-08 12:01:52.51172 +1000,,,01_readme.md
 0777,cnd,cnd,2025-12-09 07:06:46.99118 +1000,2025-12-09 07:06:46.99118 +1000,,,BUG_FIX_CHATGPT_EMPTY_RESPONSES.md
 0777,cnd,cnd,2026-01-14 08:07:29.6809 +1000,2026-01-14 08:07:29.6809 +1000,,,COMPLETION_SUMMARY.md
 0777,cnd,cnd,2026-01-14 08:07:55.15323 +1000,2026-01-14 08:07:55.15323 +1000,,,EXAMPLE_OUTPUT.md
 0777,cnd,cnd,2026-01-14 08:07:38.01073 +1000,2026-01-14 08:07:38.01073 +1000,,,FINAL_IMPLEMENTATION.md
 0777,cnd,cnd,2025-12-01 11:02:28 +1000,2025-12-01 11:02:28 +1000,,,GEMINI_SUPPORT_ADDED.md
-0777,cnd,cnd,2026-09-18 13:38:16.46429 +1000,2026-09-18 13:38:16.46429 +1000,,,INDEX.md
-0777,cnd,cnd,2026-09-18 13:38:24.16701 +1000,2026-09-18 13:38:24.16701 +1000,,,QUICK_START.md
-0777,cnd,cnd,2026-09-18 13:38:04.77286 +1000,2026-09-18 13:38:04.77286 +1000,,,README.md
-0777,cnd,cnd,2026-09-18 14:08:57.81008 +1000,2026-09-18 14:08:57.81008 +1000,,,bookmarklet_minified.txt
-0777,cnd,cnd,2026-09-18 13:37:16.47088 +1000,2026-09-18 13:37:16.47088 +1000,,,bookmarklet_source.js
+0777,cnd,cnd,2026-12-08 12:02:00.80243 +1000,2026-12-08 12:02:00.80243 +1000,,,INDEX.md
+0777,cnd,cnd,2026-12-08 12:02:24.06789 +1000,2026-12-08 12:02:24.06789 +1000,,,QUICK_START.md
+0777,cnd,cnd,2026-12-08 12:02:12.13502 +1000,2026-12-08 12:02:12.13502 +1000,,,README.md
+0777,cnd,cnd,2026-12-08 12:16:04.25521 +1000,2026-12-08 12:16:04.25521 +1000,,,bookmarklet_minified.txt
+0777,cnd,cnd,2026-12-08 11:58:55.3703 +1000,2026-12-08 11:58:55.3703 +1000,,,bookmarklet_source.js
 0777,cnd,cnd,2026-06-25 09:42:19.64035 +1000,2026-06-25 09:52:34.12808 +1000,,,create_bookmarklet.js
 0777,cnd,cnd,2025-12-12 09:48:03.63865 +1000,2025-12-12 09:48:03.63865 +1000,,,test_chatgpt_extraction.js
 0777,cnd,cnd,2025-12-12 11:30:27.10983 +1000,2025-12-12 11:30:27.10983 +1000,,,LICENSE
 0777,cnd,cnd,2026-01-14 09:28:13.64421 +1000,2026-01-14 09:28:13.64421 +1000,,,WHATSAPP_IMPLEMENTATION.md
 0777,cnd,cnd,2026-02-28 17:47:12.44597 +1000,2026-02-28 17:47:12.44597 +1000,,,README.html
-0777,cnd,cnd,2026-07-14 08:34:02.53758 +1000,2026-07-14 08:55:46.61325 +1000,,,NAG_NEUTRALIZER_README.md
+0777,cnd,cnd,2026-11-11 16:18:53.73838 +1000,2026-11-30 11:57:51.61896 +1000,,,NAG_NEUTRALIZER_README.md
 0777,cnd,cnd,2026-07-14 08:19:57.5965 +1000,2026-07-14 08:55:46.66181 +1000,,,create_nag_neutralizer_bookmarklet.js
-0777,cnd,cnd,2026-07-14 08:55:46.51075 +1000,2026-07-14 08:55:46.69572 +1000,,,nag_neutralizer_bookmarklet_minified.txt
-0777,cnd,cnd,2026-07-14 08:33:42.85616 +1000,2026-07-14 08:55:46.63759 +1000,,,nag_neutralizer_bookmarklet_source.js
+0777,cnd,cnd,2026-12-08 12:16:04.58828 +1000,2026-12-08 12:16:04.58828 +1000,,,nag_neutralizer_bookmarklet_minified.txt
+0777,cnd,cnd,2026-11-11 16:06:25.22246 +1000,2026-11-30 11:57:51.63246 +1000,,,nag_neutralizer_bookmarklet_source.js
 0777,cnd,cnd,2026-01-31 21:16:18.26539 +1000,2026-01-31 21:16:18.26539 +1000,,,.cursor_workspace_id.json
-0777,cnd,cnd,2026-01-03 07:45:32.7048 +1000,2026-01-03 07:45:32.7048 +1000,,,0
 0777,cnd,cnd,2026-01-09 22:39:06 +1000,2026-01-12 18:10:48.6468 +1000,,,batch_export_chatgpt.py
 0777,cnd,cnd,2026-02-04 15:31:54.37035 +1000,2026-02-04 15:31:54.37035 +1000,,,BATCH_EXPORT_FIXED.md
 0777,cnd,cnd,2026-01-09 12:44:45 +1000,2026-01-12 18:10:48.47582 +1000,,,BATCH_EXPORT_README.md
@@ -561,3 +560,5 @@
 0777,cnd,cnd,2026-05-18 12:15:09 +1000,2026-05-18 18:48:15.48088 +1000,,,node_modules/node_modules/@jridgewell/gen-mapping/dist/types/sourcemap-segment.d.ts
 0777,cnd,cnd,2026-05-18 12:15:09 +1000,2026-05-18 18:48:15.48088 +1000,,,node_modules/node_modules/@jridgewell/gen-mapping/dist/types/types.d.ts
 0777,cnd,cnd,2026-05-18 12:15:09 +1000,2026-05-18 18:48:15.5048 +1000,,,node_modules/node_modules/@jridgewell/resolve-uri/dist/types/resolve-uri.d.ts
+0777,cnd,cnd,2026-12-01 20:46:10.99239 +1000,2026-12-01 20:46:10.99239 +1000,,,japanese_to_english_page_translator_bookmarklet_minified.txt
+0777,cnd,cnd,2026-12-04 00:26:00.3895 +1000,2026-12-04 00:26:00.3895 +1000,,,japanese_to_english_page_translator_bookmarklet_source.js

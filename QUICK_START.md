@@ -26,6 +26,7 @@
 | Platform | URL Pattern | Status |
 |----------|-------------|--------|
 | ChatGPT | chatgpt.com | ✅ Working |
+| ChatGPT Dots | chatgpt.com/dots | ✅ Working |
 | Perplexity | perplexity.ai | ✅ Working |
 | DeepSeek | deepseek.com | ✅ Working |
 | OpenRouter | openrouter.ai | ✅ Working |
@@ -38,6 +39,8 @@
 | Microsoft 365 Copilot | m365.cloud.microsoft | ✅ Working |
 | Microsoft Teams | teams.cloud.microsoft | ✅ Meeting transcripts |
 | Slack Threads | app.slack.com | ✅ Open thread panel first |
+| Discord | discord.com/channels | ✅ Auto-scrolls to capture all history |
+| YouTube | www.youtube.com/watch | ✅ Transcript only, words without timestamps |
 | WhatsApp Web | web.whatsapp.com | ✅ Scroll to top first, then run |
 | Z.ai | chat.z.ai | ✅ Working |
 | Qwen | qwencloud.com | ✅ Working |

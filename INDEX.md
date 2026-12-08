@@ -52,6 +52,7 @@ bookmarklet/
 ## Supported Platforms
 
 ✅ ChatGPT (chatgpt.com)  
+✅ ChatGPT Dots (chatgpt.com/dots) -- persistent DM threads with named AI agents  
 ✅ Perplexity (perplexity.ai)  
 ✅ DeepSeek (deepseek.com)  
 ✅ OpenRouter (openrouter.ai)  
@@ -66,6 +67,8 @@ bookmarklet/
 ✅ Z.ai (chat.z.ai)  
 ✅ Qwen (qwencloud.com)  
 ✅ Slack Threads (app.slack.com) -- thread panel with code blocks and attachments  
+✅ Discord (discord.com/channels) -- auto-scrolls to capture full channel history  
+✅ YouTube (www.youtube.com/watch) -- video transcript, words only (no timestamps)  
 ✅ WhatsApp Web (web.whatsapp.com) (auto-scrolls to capture all)
 
 ## Version History
